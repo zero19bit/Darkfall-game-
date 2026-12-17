@@ -1,0 +1,10 @@
+# Darkfall development log
+
+## 1 · Environment
+Isolated project in H:/godot/Darkfall. The parent has Godot 4.8 stable (6b1d9928d), Git 2.56.1 and Temurin JDK 21. No existing game files. Godot version check passed. No standard SDK or installed export templates detected initially. The project uses GDScript and the compatibility renderer.
+
+## Implementation plan
+1. Build the battlefield, navigation and player control.
+2. Add combat, waves, defenses, bots, progression and the match loop.
+3. Connect mobile controls and menus. Author original pixel art, effects and audio.
+4. Test full matches and performance. Prepare Android and Myket artifacts. Keep online development gated on offline acceptance.

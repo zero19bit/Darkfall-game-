@@ -1,0 +1,14 @@
+.godot/
+*.tmp
+*.log
+*.apk
+*.aab
+*.keystore
+*.jks
+export_credentials.cfg
+build/
+.local/
+android/
+*.pck
+*.zip
+__pycache__/
