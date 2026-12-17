@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Field = preload("res://sim/battlefield.gd")
+const Match = preload("res://sim/match.gd")
 var checks := 0
 var failures := 0
 
@@ -24,5 +25,17 @@ func _initialize():
 			check(field.walkable(p)==field.walkable(Vector2.ONE*Field.SIZE-p),"symmetry")
 			if field.walkable(p):
 				check(field.route(Field.HOME,p).size()>0,"accessible at %s" % p)
+	for choice in 3:
+		var sim := Match.new(choice)
+		var start := sim.player.pos
+		sim.direction = Vector2(1,-1)
+		for i in 30:
+			sim.step()
+		check(is_equal_approx(start.distance_to(sim.player.pos),sim.player.speed) or absf(start.distance_to(sim.player.pos)-sim.player.speed)<0.02,"hero movement")
+		sim.direction = Vector2.ZERO
+		sim.navigate(Field.CENTER)
+		for i in 410:
+			sim.step()
+		check(sim.player.pos.distance_to(Field.CENTER)<6,"path moving")
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)

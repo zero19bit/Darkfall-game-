@@ -1,10 +1,29 @@
 extends Node2D
 
 const Field = preload("res://sim/battlefield.gd")
-var field := Field.new()
+const Match = preload("res://sim/match.gd")
+var sim := Match.new()
+var field := sim.field
+var camera := Camera2D.new()
+var accumulator := 0.0
 
 func _ready():
-	position = Vector2(160,-1600)
+	add_child(camera)
+	camera.position = sim.player.pos
+
+func _unhandled_input(event):
+	if event is InputEventMouseButton and event.pressed:
+		sim.navigate(get_global_mouse_position())
+
+func _process(dt):
+	sim.direction = Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),
+		float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
+	accumulator += minf(dt,0.2)
+	while accumulator >= Match.STEP:
+		sim.step()
+		accumulator -= Match.STEP
+	camera.position = sim.player.pos.round()
+	queue_redraw()
 
 func _draw():
 	for y in Field.CELLS:
@@ -15,3 +34,5 @@ func _draw():
 		draw_polyline(path,Color("514352"),72)
 	for team in 2:
 		draw_circle(Field.base(team),32,Color.CYAN if team == 0 else Color.ORANGE)
+	for u in sim.units:
+		draw_circle(u.pos,10,Color.GOLD)
