@@ -40,6 +40,7 @@ func _initialize():
 	test_combat()
 	test_waves()
 	test_bots()
+	test_economy()
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -84,15 +85,18 @@ func test_waves():
 		if u.kind in [1,2] and sim.field.progress(u.pos,u.lane,u.team)>0.14:
 			lanes[u.team*3+u.lane]+=1
 	check(lanes==[3,3,3,3,3,3],"first waves")
+	sim = Match.new(0,1,1,true)
+	sim.waves.fortify(sim)
 	var tower := sim.structures[1]
 	var minion := sim.waves.spawn(sim,1,0,0)
 	minion.pos = tower.pos+Vector2.DOWN*80
-	sim.player.pos = tower.pos+Vector2.UP*500
+	sim.player.pos = Field.HOME
 	var enemy = sim.add_hero(1,0,1)
 	enemy.pos = tower.pos+Vector2.DOWN*74
 	sim.index_units()
 	for i in 17:
 		sim.step()
+	check(enemy.hp==enemy.max_hp,"hero shielded by creep")
 	check(tower.focus_id==minion.id and minion.hp<minion.max_hp,"tower hits creep before hero")
 	sim.combat.hit(sim,tower,minion,9999,2)
 	sim.step()
@@ -116,3 +120,23 @@ func test_bots():
 	sim.heroes[3].pos = Field.HOME
 	sim.brain.decide(sim,bot,1)
 	check(bot.state=="Defend","defend")
+
+func test_economy():
+	var sim := Match.new(1,1,1,true)
+	var u := sim.player
+	var v := sim.add_hero(1,0,0)
+	var gold := u.gold
+	sim.combat.hit(sim,u,v,6000,2)
+	check(u.gold>gold and u.level>1 and u.kills==1 and v.deaths==1,"kill rewards")
+	for i in 221:
+		sim.step()
+	check(v.hp==v.max_hp and v.arrival>0,"respawn")
+	u.gold = 9999
+	for i in 12:
+		u.inventory.clear()
+		u.hp = 40
+		u.mp = 2
+		check(sim.economy.buy(u,i).begins_with("Purchased"),"buy %d"%i)
+	check(u.hp==40 and u.mp==172,"mana vial")
+	u.inventory = [0,1,2,3,4,5]
+	check(sim.economy.buy(u,6)=="All slots full","slots")

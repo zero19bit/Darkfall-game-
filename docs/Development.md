@@ -23,3 +23,6 @@ Godot startup and 7,145 checks passed. All six first-wave groups advanced correc
 
 ## 6 · Add state-based ally and enemy controllers
 7,153 checks passed with a clean startup. Five independent AI heroes entered lane and attack states in the 3v3 test. Injected low-health and base breach cases produced Retreat and Defend. Difficulty changes enemy decisions and timing.
+
+## 7 · Add progression, shopping, assists and respawning
+Clean startup and 7,170 checks passed. Isolated the tower test from nearby bots and sampled respawn during the one-second arrival effect. Equipment is unique per hero. Consumables apply on purchase. Purchases are allowed anywhere in offline play.

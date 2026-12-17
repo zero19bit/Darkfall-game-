@@ -28,6 +28,8 @@ var frame := 0
 const Brain = preload("res://sim/brain.gd")
 var brain := Brain.new()
 var auto_player := false
+const Economy = preload("res://sim/economy.gd")
+var economy := Economy.new()
 
 func nearby(u:Unit):
 	if isolated or frame==0:
@@ -50,7 +52,8 @@ func fx(type:String,at:Vector2,team:int,value:float):
 	if events.size()<160:
 		events.append([type,at,team,value])
 
-func die(u:Unit,_killer:Unit):
+func die(u:Unit,killer:Unit):
+	economy.reward(self,u,killer)
 	u.deaths += 1
 	fx("death",u.pos,u.team,u.kind)
 	if u.kind == Unit.CORE:
@@ -100,6 +103,7 @@ func step(dt:float=STEP):
 		return
 	time += dt
 	frame += 1
+	economy.tick(self,dt)
 	if not isolated:
 		waves.update(self)
 		if frame%3==1:
