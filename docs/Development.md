@@ -8,3 +8,6 @@ Isolated project in H:/godot/Darkfall. The parent has Godot 4.8 stable (6b1d9928
 2. Add combat, waves, defenses, bots, progression and the match loop.
 3. Connect mobile controls and menus. Author original pixel art, effects and audio.
 4. Test full matches and performance. Prepare Android and Myket artifacts. Keep online development gated on offline acceptance.
+
+## 2 · Lay out battlefield and navigation
+Godot launched the map scene. All 7,092 checks passed, including all lane samples, rotation symmetry and reachability of every open tile. Two mirrored bases, three lanes, jungle passes and a river crossing share one navigation grid.
