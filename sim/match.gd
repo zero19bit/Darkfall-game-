@@ -25,6 +25,9 @@ var structures: Array[Unit] = []
 var isolated := false
 var buckets := []
 var frame := 0
+const Brain = preload("res://sim/brain.gd")
+var brain := Brain.new()
+var auto_player := false
 
 func nearby(u:Unit):
 	if isolated or frame==0:
@@ -62,6 +65,10 @@ func _init(choice:int=0, difficulty_index:int=1, seed_value:int=444, empty:bool=
 	player = add_hero(0,1,choice)
 	if not isolated:
 		waves.fortify(self)
+		add_hero(0,0,(choice+1)%3)
+		add_hero(0,2,(choice+2)%3)
+		for lane in 3:
+			add_hero(1,lane,(lane+choice)%3)
 
 func add_hero(team:int,lane:int,choice:int) -> Unit:
 	uid += 1
@@ -102,8 +109,12 @@ func step(dt:float=STEP):
 		u.previous = u.pos
 		u.moving = false
 		if u.hp<=0:
+			if u.kind==Unit.HERO:
+				u.state = "Respawn"
 			continue
 		u.tick(dt)
+		if not isolated and u.kind==Unit.HERO and (u!=player or auto_player):
+			brain.update(self,u,dt)
 		if u.kind!=Unit.HERO and u.stun<=0:
 			waves.control(self,u,dt)
 	for i in range(units.size()-1,-1,-1):
@@ -111,7 +122,7 @@ func step(dt:float=STEP):
 		if u.hp<=0 and u.kind in [Unit.MELEE,Unit.RANGED]:
 			units.remove_at(i)
 			waves.pool.append(u)
-	if player.hp<=0 or player.stun>0:
+	if auto_player or player.hp<=0 or player.stun>0:
 		return
 	if attacking and player.basic_cd<=0:
 		combat.basic(self,player,combat.target(self,player,player.reach,false,player.focus_id))

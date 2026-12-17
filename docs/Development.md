@@ -20,3 +20,6 @@ Fixed a GDScript type inference error. Godot startup and 7,140 checks passed. Te
 
 ## 5 · Spawn waves, defensive towers and cores
 Godot startup and 7,145 checks passed. All six first-wave groups advanced correctly. Tested tower priority and projectile impact, recycled minions, and core destruction. Spatial buckets limit target scans. Both Android template APKs extracted from the verified portion of the official archive and passed ZIP CRC checks.
+
+## 6 · Add state-based ally and enemy controllers
+7,153 checks passed with a clean startup. Five independent AI heroes entered lane and attack states in the 3v3 test. Injected low-health and base breach cases produced Retreat and Defend. Difficulty changes enemy decisions and timing.

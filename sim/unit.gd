@@ -51,6 +51,10 @@ var think := 0.0
 var heading := Vector2.ZERO
 var state := "Lane"
 var home_lane:int
+var retreating := false
+var decisions := {}
+var last_route := -10.0
+var purchase := 0
 
 func tick(dt:float):
 	basic_cd = maxf(0,basic_cd-dt)

@@ -39,6 +39,7 @@ func _initialize():
 		check(sim.player.pos.distance_to(Field.CENTER)<6,"path moving")
 	test_combat()
 	test_waves()
+	test_bots()
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -98,3 +99,20 @@ func test_waves():
 	check(sim.waves.spawn(sim,0,0,0)==minion and minion.hp>0,"creep pool")
 	sim.combat.hit(sim,sim.player,sim.structures[4],9999,2)
 	check(sim.winner==0,"core ends game")
+
+func test_bots():
+	var sim := Match.new()
+	check(sim.heroes.size()==6,"3v3")
+	for i in 620:
+		sim.step()
+	for u in sim.heroes:
+		if u!=sim.player:
+			check(u.decisions.has("Lane") and u.decisions.has("Attack"),"lane and attack %s" % u.decisions)
+	var bot := sim.heroes[1]
+	bot.hp = 10
+	sim.brain.decide(sim,bot,1)
+	check(bot.state=="Retreat" and bot.path.size()>0,"retreat")
+	bot.hp = bot.max_hp
+	sim.heroes[3].pos = Field.HOME
+	sim.brain.decide(sim,bot,1)
+	check(bot.state=="Defend","defend")
