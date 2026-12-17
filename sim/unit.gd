@@ -23,6 +23,55 @@ var speed := 0.0
 var reach := 0.0
 var interval := 0.0
 var crit := 0.0
+var basic_cd := 0.0
+var cooldowns := [0.0,0.0,0.0,0.0]
+var cast_time := 0.0
+var cast_slot := -1
+var hurt := 0.0
+var stun := 0.0
+var slow := 0.0
+var stealth := 0.0
+var shield := 0.0
+var guard := 0.0
+var last_hit := -100.0
+var last_dealt := -100.0
+var focus_id := -1
+var respawn := 0.0
+var arrival := 0.0
+var level := 1
+var gold := 350
+var xp := 0
+var kills := 0
+var deaths := 0
+var assists := 0
+var inventory := []
+var contributors := {}
+
+func tick(dt:float):
+	basic_cd = maxf(0,basic_cd-dt)
+	hurt = maxf(0,hurt-dt)
+	cast_time = maxf(0,cast_time-dt)
+	stun = maxf(0,stun-dt)
+	slow = maxf(0,slow-dt)
+	if kind != HERO:
+		return
+	for i in 4:
+		cooldowns[i] = maxf(0,cooldowns[i]-dt)
+	guard = maxf(0,guard-dt)
+	if guard == 0:
+		shield = 0
+	arrival = maxf(0,arrival-dt)
+	stealth = maxf(0,stealth-dt)
+
+func visible_to(enemy) -> bool:
+	return hp>0 and team!=enemy.team and (stealth<=0 or (enemy.kind>=TOWER and pos.distance_squared_to(enemy.pos)<10816))
+
+func radius() -> float:
+	return 26.0 if kind == CORE else (16.0 if kind == TOWER else 0.0)
+
+func in_range(other, reach_value:float) -> bool:
+	var distance:float = reach_value + other.radius()
+	return pos.distance_squared_to(other.pos) <= distance*distance
 
 func setup(uid:int, side:int, type:int, track:int, at:Vector2, champion:int=-1):
 	id = uid

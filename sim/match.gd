@@ -13,6 +13,24 @@ var time := 0.0
 var difficulty:int
 var direction := Vector2.ZERO
 var rng := RandomNumberGenerator.new()
+const Combat = preload("res://sim/combat.gd")
+var combat := Combat.new()
+var attacking := false
+var events := []
+var winner := -1
+
+func nearby(_u:Unit):
+	return units
+
+func fx(type:String,at:Vector2,team:int,value:float):
+	if events.size()<160:
+		events.append([type,at,team,value])
+
+func die(u:Unit,_killer:Unit):
+	u.deaths += 1
+	fx("death",u.pos,u.team,u.kind)
+	if u.kind == Unit.CORE:
+		winner = 1-u.team
 
 func _init(choice:int=0, difficulty_index:int=1, seed_value:int=444):
 	rng.seed = seed_value
@@ -34,7 +52,8 @@ func move(u:Unit, heading:Vector2, dt:float):
 	if heading.length_squared() < 0.002:
 		return
 	u.facing = heading.normalized()
-	u.pos = field.slide(u.pos,heading.limit_length()*u.speed*dt)
+	var factor := (0.55 if u.slow>0 else 1.0)*(1.42 if u.stealth>0 else 1.0)
+	u.pos = field.slide(u.pos,heading.limit_length()*u.speed*factor*dt)
 	u.moving = u.previous != u.pos
 
 func walk_path(u:Unit,dt:float):
@@ -44,10 +63,18 @@ func walk_path(u:Unit,dt:float):
 		move(u,u.pos.direction_to(u.path[0]),dt)
 
 func step(dt:float=STEP):
+	if winner>=0:
+		return
 	time += dt
+	combat.advance(self,dt)
 	for u in units:
 		u.previous = u.pos
 		u.moving = false
+		u.tick(dt)
+	if player.hp<=0 or player.stun>0:
+		return
+	if attacking and player.basic_cd<=0:
+		combat.basic(self,player,combat.target(self,player,player.reach,false,player.focus_id))
 	if direction.length_squared() > 0.01:
 		player.path.clear()
 		move(player,direction,dt)

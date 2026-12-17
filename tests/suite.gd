@@ -37,5 +37,37 @@ func _initialize():
 		for i in 410:
 			sim.step()
 		check(sim.player.pos.distance_to(Field.CENTER)<6,"path moving")
+	test_combat()
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)
+
+func test_combat():
+	for hero in 3:
+		for slot in 4:
+			var sim := Match.new(hero)
+			var u := sim.player
+			var v := sim.add_hero(1,1,0)
+			v.pos = u.pos+Vector2(30,-20)
+			var old := u.pos
+			if slot==3:
+				check(not sim.combat.cast(sim,u,3),"ult lock")
+			u.level = 3
+			check(sim.combat.cast(sim,u,slot,Vector2(1,-1)),"cast")
+			check(u.mp<u.max_mp and u.cooldowns[slot]>0 and not sim.combat.cast(sim,u,slot),"mana/cooldown")
+			for i in 24:
+				sim.step()
+			if hero==0 and slot==1:
+				check(u.shield>0,"shield")
+			elif hero==2 and slot==1:
+				check(not u.visible_to(v),"stealth")
+			elif hero==1 and slot==2:
+				check(u.pos.distance_to(old)>100,"blink")
+			else:
+				check(v.hp<v.max_hp,"damage %d %d" % [hero,slot])
+		var duel := Match.new(hero)
+		var dummy := duel.add_hero(1,0,1)
+		dummy.pos = duel.player.pos+Vector2.RIGHT*35
+		duel.attacking = true
+		for i in 20:
+			duel.step()
+		check(dummy.hp<dummy.max_hp,"basic")

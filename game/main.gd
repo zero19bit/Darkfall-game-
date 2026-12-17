@@ -12,12 +12,17 @@ func _ready():
 	camera.position = sim.player.pos
 
 func _unhandled_input(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		var slot := [KEY_Q,KEY_W,KEY_E,KEY_R].find(event.keycode)
+		if slot>=0:
+			sim.combat.cast(sim,sim.player,slot,sim.direction)
 	if event is InputEventMouseButton and event.pressed:
 		sim.navigate(get_global_mouse_position())
 
 func _process(dt):
 	sim.direction = Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),
 		float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
+	sim.attacking = Input.is_key_pressed(KEY_SPACE)
 	accumulator += minf(dt,0.2)
 	while accumulator >= Match.STEP:
 		sim.step()

@@ -14,3 +14,6 @@ Godot launched the map scene. All 7,092 checks passed, including all lane sample
 
 ## 3 · Add hero movement and tracking camera
 All three heroes moved at their configured speeds and reached the central river using pathfinding. Startup and 7,098 checks passed. Movement advances at a fixed 30 Hz, separate from drawing.
+
+## 4 · Implement active abilities, passives and combat
+Fixed a GDScript type inference error. Godot startup and 7,140 checks passed. Tests exercise all twelve skills, cooldowns, mana, basic attacks, stealth, blink, shielding and the ultimate level gate. Targeted skills use automatic targeting with optional focus.
