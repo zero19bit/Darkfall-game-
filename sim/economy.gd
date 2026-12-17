@@ -56,7 +56,7 @@ func announce(message:String,team:int,at:float):
 
 func reward(sim,v:Unit,killer:Unit):
 	if v.kind==Unit.HERO:
-		v.respawn = 6.0+minf(10,0.88*v.level)
+		v.respawn = 6.0+minf(15,1.25*v.level)
 		v.stealth = 0
 		v.shield = 0
 		v.path.clear()
@@ -67,6 +67,11 @@ func reward(sim,v:Unit,killer:Unit):
 			killer.kills += 1
 		var source:String = sim.Roster.HEROES[killer.hero].name if killer.kind==Unit.HERO else ("Guard" if killer.kind>=Unit.TOWER else "Minion")
 		announce("%s slew %s" % [source,sim.Roster.HEROES[v.hero].name],killer.team,sim.time)
+		if sim.time >= sim.ECLIPSE:
+			for core in sim.structures:
+				if core.kind==Unit.CORE and core.team==v.team and core.hp>0:
+					sim.combat.hit(sim,killer,core,375,2)
+					announce("Eclipse   -375 core HP",killer.team,sim.time)
 	elif v.kind==Unit.TOWER:
 		announce("%s tower fell" % Field.LANES[v.lane],killer.team,sim.time)
 	for u in sim.heroes:
@@ -119,6 +124,8 @@ func buy(u:Unit,index:int) -> String:
 func tick(sim,dt:float):
 	var income:bool = sim.time>=income_tick
 	if income:
+		if income_tick==sim.ECLIPSE:
+			announce("Eclipse! Deaths damage your core",1,sim.time)
 		income_tick += 1.0
 	for u in sim.heroes:
 		if income:
@@ -143,7 +150,7 @@ func tick(sim,dt:float):
 				u.state = "Lane"
 				sim.fx("rise",u.pos,u.team,40)
 			continue
-		var home:bool = u.pos.distance_squared_to(Field.base(u.team))<19044
+		var home:bool = u.pos.distance_squared_to(Field.base(u.team))<19044 and sim.time-u.last_hit>2.5
 		u.hp = minf(u.max_hp,u.hp+dt*(u.max_hp*0.19 if home else (5.0 if sim.time-u.last_hit>5 else 1.0)))
 		u.mp = minf(u.max_mp,u.mp+dt*(u.max_mp*0.28 if home else 4.8))
 		if income and (u!=sim.player or sim.auto_player) and not sim.isolated and u.purchase<LIMIT:

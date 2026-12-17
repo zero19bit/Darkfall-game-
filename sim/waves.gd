@@ -18,7 +18,7 @@ func build(sim,team:int,type:int,lane:int,at:Vector2):
 	var u := Unit.new()
 	sim.uid += 1
 	u.setup(sim.uid,team,type,lane,at)
-	u.max_hp = 2520 if type == Unit.TOWER else 4200
+	u.max_hp = 2240 if type == Unit.TOWER else 3300
 	u.hp = u.max_hp
 	u.reach = 188 if type == Unit.TOWER else 158
 	u.ad = 132 if type == Unit.TOWER else 98

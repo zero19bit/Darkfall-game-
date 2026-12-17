@@ -48,6 +48,8 @@ func hit(sim, src:Unit, victim:Unit, raw:float, school:int, critical:bool=false)
 		return
 	var resist := victim.armor if school == PHYSICAL else victim.ward
 	var amount := raw if school == PURE else raw*100.0/(100.0+resist)
+	if victim.kind >= Unit.TOWER:
+		amount *= 2.2 if sim.time>=sim.ECLIPSE and school!=PURE else 1.0
 	if victim.shield > 0:
 		var used := minf(amount,victim.shield)
 		victim.shield -= used

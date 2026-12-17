@@ -26,3 +26,6 @@ Godot startup and 7,145 checks passed. All six first-wave groups advanced correc
 
 ## 7 · Add progression, shopping, assists and respawning
 Clean startup and 7,170 checks passed. Isolated the tower test from nearby bots and sampled respawn during the one-second arrival effect. Equipment is unique per hero. Consumables apply on purchase. Purchases are allowed anywhere in offline play.
+
+## 7b · Resolve defended core stalemates
+All three initial CPU matches reached 900 s without a winner. Reduced fortification health, delayed fountain healing after hits, increased late respawn times and added Eclipse at 240 s. During Eclipse siege damage is multiplied by 2.2 and each hero death costs their core 375 HP. Same seeds now ended in 431, 422 and 451 s. All 7,170 checks passed.

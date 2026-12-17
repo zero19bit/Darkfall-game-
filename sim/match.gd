@@ -4,6 +4,7 @@ const Field = preload("res://sim/battlefield.gd")
 const Unit = preload("res://sim/unit.gd")
 const Roster = preload("res://sim/roster.gd")
 const STEP = 1.0/30.0
+const ECLIPSE = 240
 var field := Field.new()
 var units: Array[Unit] = []
 var heroes: Array[Unit] = []
