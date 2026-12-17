@@ -17,3 +17,6 @@ All three heroes moved at their configured speeds and reached the central river 
 
 ## 4 · Implement active abilities, passives and combat
 Fixed a GDScript type inference error. Godot startup and 7,140 checks passed. Tests exercise all twelve skills, cooldowns, mana, basic attacks, stealth, blink, shielding and the ultimate level gate. Targeted skills use automatic targeting with optional focus.
+
+## 5 · Spawn waves, defensive towers and cores
+Godot startup and 7,145 checks passed. All six first-wave groups advanced correctly. Tested tower priority and projectile impact, recycled minions, and core destruction. Spatial buckets limit target scans. Both Android template APKs extracted from the verified portion of the official archive and passed ZIP CRC checks.

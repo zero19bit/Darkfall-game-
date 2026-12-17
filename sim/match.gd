@@ -19,8 +19,29 @@ var attacking := false
 var events := []
 var winner := -1
 
-func nearby(_u:Unit):
-	return units
+const Waves = preload("res://sim/waves.gd")
+var waves := Waves.new()
+var structures: Array[Unit] = []
+var isolated := false
+var buckets := []
+var frame := 0
+
+func nearby(u:Unit):
+	if isolated or frame==0:
+		return units
+	return buckets[int(u.pos.y/320)*7+int(u.pos.x/320)]
+
+func index_units():
+	for bucket in buckets:
+		bucket.clear()
+	for u in units:
+		if u.hp<=0:
+			continue
+		var x := int(u.pos.x/320)
+		var y := int(u.pos.y/320)
+		for j in range(maxi(0,y-1),mini(7,y+2)):
+			for i in range(maxi(0,x-1),mini(7,x+2)):
+				buckets[j*7+i].append(u)
 
 func fx(type:String,at:Vector2,team:int,value:float):
 	if events.size()<160:
@@ -32,10 +53,15 @@ func die(u:Unit,_killer:Unit):
 	if u.kind == Unit.CORE:
 		winner = 1-u.team
 
-func _init(choice:int=0, difficulty_index:int=1, seed_value:int=444):
+func _init(choice:int=0, difficulty_index:int=1, seed_value:int=444, empty:bool=false):
+	isolated = empty
+	for i in 49:
+		buckets.append([])
 	rng.seed = seed_value
 	difficulty = difficulty_index
 	player = add_hero(0,1,choice)
+	if not isolated:
+		waves.fortify(self)
 
 func add_hero(team:int,lane:int,choice:int) -> Unit:
 	uid += 1
@@ -66,11 +92,25 @@ func step(dt:float=STEP):
 	if winner>=0:
 		return
 	time += dt
+	frame += 1
+	if not isolated:
+		waves.update(self)
+		if frame%3==1:
+			index_units()
 	combat.advance(self,dt)
 	for u in units:
 		u.previous = u.pos
 		u.moving = false
+		if u.hp<=0:
+			continue
 		u.tick(dt)
+		if u.kind!=Unit.HERO and u.stun<=0:
+			waves.control(self,u,dt)
+	for i in range(units.size()-1,-1,-1):
+		var u := units[i]
+		if u.hp<=0 and u.kind in [Unit.MELEE,Unit.RANGED]:
+			units.remove_at(i)
+			waves.pool.append(u)
 	if player.hp<=0 or player.stun>0:
 		return
 	if attacking and player.basic_cd<=0:

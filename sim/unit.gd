@@ -46,6 +46,11 @@ var deaths := 0
 var assists := 0
 var inventory := []
 var contributors := {}
+var offset := 0.0
+var think := 0.0
+var heading := Vector2.ZERO
+var state := "Lane"
+var home_lane:int
 
 func tick(dt:float):
 	basic_cd = maxf(0,basic_cd-dt)
@@ -77,6 +82,17 @@ func setup(uid:int, side:int, type:int, track:int, at:Vector2, champion:int=-1):
 	id = uid
 	team = side
 	lane = track
+	home_lane = track
+	stun = 0
+	slow = 0
+	cast_time = 0
+	basic_cd = 0
+	hurt = 0
+	deaths = 0
+	focus_id = -1
+	think = 0
+	heading = Vector2.ZERO
+	contributors.clear()
 	kind = type
 	hero = champion
 	pos = at

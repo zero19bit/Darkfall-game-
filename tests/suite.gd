@@ -26,7 +26,7 @@ func _initialize():
 			if field.walkable(p):
 				check(field.route(Field.HOME,p).size()>0,"accessible at %s" % p)
 	for choice in 3:
-		var sim := Match.new(choice)
+		var sim := Match.new(choice,1,1,true)
 		var start := sim.player.pos
 		sim.direction = Vector2(1,-1)
 		for i in 30:
@@ -38,13 +38,14 @@ func _initialize():
 			sim.step()
 		check(sim.player.pos.distance_to(Field.CENTER)<6,"path moving")
 	test_combat()
+	test_waves()
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)
 
 func test_combat():
 	for hero in 3:
 		for slot in 4:
-			var sim := Match.new(hero)
+			var sim := Match.new(hero,1,1,true)
 			var u := sim.player
 			var v := sim.add_hero(1,1,0)
 			v.pos = u.pos+Vector2(30,-20)
@@ -64,10 +65,36 @@ func test_combat():
 				check(u.pos.distance_to(old)>100,"blink")
 			else:
 				check(v.hp<v.max_hp,"damage %d %d" % [hero,slot])
-		var duel := Match.new(hero)
+		var duel := Match.new(hero,1,1,true)
 		var dummy := duel.add_hero(1,0,1)
 		dummy.pos = duel.player.pos+Vector2.RIGHT*35
 		duel.attacking = true
 		for i in 20:
 			duel.step()
 		check(dummy.hp<dummy.max_hp,"basic")
+
+func test_waves():
+	var sim := Match.new()
+	check(sim.structures.size()==8,"fortifications")
+	for i in 270:
+		sim.step()
+	var lanes := [0,0,0,0,0,0]
+	for u in sim.units:
+		if u.kind in [1,2] and sim.field.progress(u.pos,u.lane,u.team)>0.14:
+			lanes[u.team*3+u.lane]+=1
+	check(lanes==[3,3,3,3,3,3],"first waves")
+	var tower := sim.structures[1]
+	var minion := sim.waves.spawn(sim,1,0,0)
+	minion.pos = tower.pos+Vector2.DOWN*80
+	sim.player.pos = tower.pos+Vector2.UP*500
+	var enemy = sim.add_hero(1,0,1)
+	enemy.pos = tower.pos+Vector2.DOWN*74
+	sim.index_units()
+	for i in 17:
+		sim.step()
+	check(tower.focus_id==minion.id and minion.hp<minion.max_hp,"tower hits creep before hero")
+	sim.combat.hit(sim,tower,minion,9999,2)
+	sim.step()
+	check(sim.waves.spawn(sim,0,0,0)==minion and minion.hp>0,"creep pool")
+	sim.combat.hit(sim,sim.player,sim.structures[4],9999,2)
+	check(sim.winner==0,"core ends game")
