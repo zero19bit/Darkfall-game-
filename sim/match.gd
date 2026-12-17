@@ -82,7 +82,20 @@ func add_hero(team:int,lane:int,choice:int) -> Unit:
 	heroes.append(u)
 	return u
 
+func order_attack():
+	if player.hp<=0 or player.stun>0:
+		return
+	var v:Unit = combat.target(self,player,285,false,player.focus_id)
+	if v:
+		player.focus_id = v.id
+		if not player.in_range(v,player.reach):
+			player.path = field.route(player.pos,v.pos)
+		else:
+			player.path.clear()
+			combat.basic(self,player,v)
+
 func navigate(dest:Vector2):
+	player.focus_id = -1
 	player.path = field.route(player.pos,dest)
 
 func move(u:Unit, heading:Vector2, dt:float):
@@ -129,10 +142,25 @@ func step(dt:float=STEP):
 			waves.pool.append(u)
 	if auto_player or player.hp<=0 or player.stun>0:
 		return
-	if attacking and player.basic_cd<=0:
-		combat.basic(self,player,combat.target(self,player,player.reach,false,player.focus_id))
+	if attacking and frame%5==1:
+		order_attack()
+	if not attacking and player.focus_id>=0:
+		var found := false
+		for v in units:
+			if v.id==player.focus_id and v.visible_to(player) and player.in_range(v,320):
+				found = true
+				if player.in_range(v,player.reach):
+					player.path.clear()
+					combat.basic(self,player,v)
+				elif frame%9==0:
+					player.path = field.route(player.pos,v.pos)
+				break
+		if not found:
+			player.focus_id = -1
 	if direction.length_squared() > 0.01:
 		player.path.clear()
+		if not attacking:
+			player.focus_id = -1
 		move(player,direction,dt)
 	else:
 		walk_path(player,dt)

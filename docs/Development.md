@@ -29,3 +29,6 @@ Clean startup and 7,170 checks passed. Isolated the tower test from nearby bots 
 
 ## 7b · Resolve defended core stalemates
 All three initial CPU matches reached 900 s without a winner. Reduced fortification health, delayed fountain healing after hits, increased late respawn times and added Eclipse at 240 s. During Eclipse siege damage is multiplied by 2.2 and each hero death costs their core 375 HP. Same seeds now ended in 431, 422 and 451 s. All 7,170 checks passed.
+
+## 8 · Connect landscape HUD, input and match menus
+Clean Godot launch, 7,170 simulation checks and 27 interface checks passed. Injected Godot touch events selected each hero, moved and cast simultaneously, held attack, shopped, paused, viewed scores and navigated both outcomes. These tests run on desktop and do not replace Android hardware QA.
