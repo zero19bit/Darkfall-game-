@@ -2,6 +2,8 @@ extends Node
 
 const Match = preload("res://sim/match.gd")
 const Field = preload("res://sim/battlefield.gd")
+@onready var audio = get_node("/root/AudioManager")
+@onready var soundscape = preload("res://game/audio.gd").new(audio)
 @onready var view = $View
 @onready var hud = $Layer/HUD
 var sim
@@ -14,19 +16,24 @@ var clock := 0.0
 var stick := -100
 var held := -100
 var axis := Vector2.ZERO
-var sound := true
+var sound:bool:
+	get: return not audio.muted
+	set(value): audio.set_muted(not value)
 var notice := ""
 var notice_until := 0.0
 var session_seed := 0
+var slider_id := -100
+var slider_bus := ""
 
 func _ready():
 	hud.game = self
 	view.start(null)
 	var file := ConfigFile.new()
 	if file.load("user://darkfall.cfg")==OK:
-		sound = file.get_value("menu","sound",true)
-		hero = clampi(file.get_value("menu","hero",0),0,2)
+		preview = 0
+		hero = clampi(file.get_value("menu","hero",0),0,Match.Roster.HEROES.size()-1)
 		difficulty = clampi(file.get_value("menu","difficulty",1),0,2)
+	soundscape.enter("menu",null)
 
 func save_settings():
 	var file := ConfigFile.new()
@@ -36,7 +43,13 @@ func save_settings():
 	file.save("user://darkfall.cfg")
 
 func scene(next:String):
+	if mode=="audio":
+		audio.save_settings()
+	slider_id = -100
+	slider_bus = ""
 	mode = next
+	hud.zones.clear()
+	hud.credits(next=="credits")
 	stick = -100
 	held = -100
 	axis = Vector2.ZERO
@@ -47,6 +60,7 @@ func scene(next:String):
 	if next=="menu":
 		sim = null
 		view.start(null)
+	soundscape.enter(mode,sim)
 	hud.queue_redraw()
 
 func start_game():
@@ -64,6 +78,7 @@ func toast(message:String,seconds:=1.6):
 	notice_until = clock+seconds
 
 func _process(dt):
+	# AudioManager advances fades separately, including menu transitions.
 	clock += dt
 	if clock>notice_until:
 		notice = ""
@@ -76,6 +91,7 @@ func _process(dt):
 		while accumulator>=Match.STEP and sim.winner<0:
 			sim.step()
 			accumulator -= Match.STEP
+		soundscape.update(sim)
 		view.refresh(dt,clampf(accumulator/Match.STEP,0,1))
 		if sim.winner>=0:
 			scene("result")
@@ -97,9 +113,17 @@ func back():
 		"play": scene("pause")
 		"pause","score","shop": scene("play")
 		"guide","result": scene("menu")
+		"credits": scene("help" if sim else "guide")
+		"audio": scene("pause" if sim else "menu")
 		"confirm","help": scene("pause")
 
 func action(id:String):
+	if id.begins_with("hero"):
+		audio.play("select")
+	elif id.begins_with("skill") or id.begins_with("diff"):
+		audio.play("click")
+	elif id not in ["start","home"] and not id.begins_with("cast") and not id.begins_with("buy"):
+		audio.play("change")
 	if id.begins_with("hero"):
 		hero = int(id.right(1))
 		preview = 0
@@ -108,17 +132,27 @@ func action(id:String):
 	elif id.begins_with("skill"):
 		preview = int(id.right(1))
 	elif id.begins_with("buy"):
-		toast(sim.economy.buy(sim.player,int(id.substr(3))))
+		var outcome:String = sim.economy.buy(sim.player,int(id.substr(3)))
+		audio.play("purchase" if outcome.begins_with("Purchased") else "deny")
+		toast(outcome)
 	elif id.begins_with("cast"):
 		cast(int(id.right(1)))
 	elif id=="start":
 		start_game()
 	elif id=="back":
 		back()
-	elif id=="sound":
+	elif id=="mute":
 		sound = not sound
-		save_settings()
+		audio.save_settings()
+		if sound:
+			audio.play("click")
+	elif id=="defaults":
+		for i in audio.BUSES.size():
+			audio.set_level(audio.BUSES[i],audio.DEFAULTS[i])
+		audio.set_muted(false)
+		audio.save_settings()
 	elif id=="home":
+		audio.play("interact","SFX")
 		sim.navigate(Field.base(0))
 		toast("Returning to the fountain")
 	else:
@@ -129,7 +163,9 @@ func cast(slot:int):
 	var aim:Vector2 = axis if stick!=-100 else sim.direction
 	if sim.combat.cast(sim,u,slot,aim,u.focus_id):
 		notice = ""
-	elif u.hp<=0:
+		return
+	audio.play("deny","UI",-10)
+	if u.hp<=0:
 		toast("Respawning")
 	elif slot==3 and u.level<3:
 		toast("Ultimate at level 3")
@@ -149,8 +185,8 @@ func _input(event):
 		elif mode=="menu":
 			match event.keycode:
 				KEY_ENTER,KEY_SPACE: start_game()
-				KEY_RIGHT: action("hero"+str((hero+1)%3))
-				KEY_LEFT: action("hero"+str((hero+2)%3))
+				KEY_RIGHT: action("hero"+str((hero+1)%Match.Roster.HEROES.size()))
+				KEY_LEFT: action("hero"+str(posmod(hero-1,Match.Roster.HEROES.size())))
 		elif mode=="play":
 			var idx := [KEY_Q,KEY_W,KEY_E,KEY_R,KEY_1,KEY_2,KEY_3,KEY_4].find(event.keycode)
 			if idx>=0:
@@ -162,6 +198,13 @@ func _input(event):
 				KEY_P: scene("pause")
 		elif (mode=="shop" and event.keycode==KEY_B) or (mode=="score" and event.keycode==KEY_TAB) or (mode=="pause" and event.keycode==KEY_P):
 			back()
+	if mode=="audio" and slider_id!=-100:
+		if event is InputEventScreenDrag and event.index==slider_id:
+			adjust_slider(event.position)
+			return
+		if event is InputEventMouseMotion and slider_id==-1:
+			adjust_slider(event.position)
+			return
 	if event is InputEventScreenTouch:
 		pointer(event.index,event.position,event.pressed)
 	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
@@ -171,8 +214,18 @@ func _input(event):
 	elif event is InputEventMouseMotion and stick==-1:
 		axis = ((event.position-hud.joy)/33).limit_length()
 
+func adjust_slider(p:Vector2):
+	var x:float = p.x-hud.offset.x
+	audio.set_level(slider_bus,roundi((x-266)/2.04))
+	hud.queue_redraw()
+
 func pointer(id:int,p:Vector2,down:bool):
 	if not down:
+		if id==slider_id:
+			audio.save_settings()
+			slider_id = -100
+			slider_bus = ""
+			audio.play("click")
 		if id==stick:
 			stick = -100
 			axis = Vector2.ZERO
@@ -180,7 +233,11 @@ func pointer(id:int,p:Vector2,down:bool):
 			held = -100
 		return
 	var key:String = hud.pick(p)
-	if key=="attack":
+	if key.begins_with("volume/"):
+		slider_id = id
+		slider_bus = key.get_slice("/",1)
+		adjust_slider(p)
+	elif key=="attack":
 		held = id
 		sim.order_attack()
 	elif key!="":

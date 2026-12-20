@@ -18,7 +18,9 @@ const ITEMS = [
 	["Moon vial",75,"Gain 170 mana",{"restore":170}]
 ]
 const BUILDS = [
-	[0,4,7,9,8,6], [2,7,3,6,9,8], [0,7,1,8,9,6]
+	[0,4,7,9,8,6], [2,7,3,6,9,8], [0,7,1,8,9,6],
+	[0,8,1,7,9,6], [2,3,7,9,6,5], [4,6,7,9,5,0],
+	[2,7,3,9,6,5], [0,8,6,7,1,9], [2,8,3,7,9,6]
 ]
 var income_tick := 1.0
 var score := [0,0]
@@ -42,10 +44,10 @@ func grant(sim,u:Unit,gold:int,xp:int):
 			u.hp += 76
 			u.mp += 18
 		u.ad += 5.5
-		u.ap += 6 if u.hero==1 else 0
+		u.ap += 6 if sim.Roster.HEROES[u.hero].ap>0 else 0
 		u.armor += 2
 		u.ward += 1.5
-		sim.fx("level",u.pos,u.team,u.level)
+		sim.fx("level",u.pos,u.team,u.level,u.id)
 		if u==sim.player:
 			announce("Ultimate ready" if u.level==3 else "Level %d" % u.level,u.team,sim.time)
 

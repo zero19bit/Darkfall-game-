@@ -24,6 +24,8 @@ func update(sim,u:Unit,dt:float):
 		sim.move(u,u.heading,dt)
 
 func steer(sim,u:Unit,p:Vector2,state:String):
+	if state!=u.state:
+		u.path.clear()
 	u.state = state
 	var distance := u.pos.distance_to(p)
 	if distance<15:
@@ -94,6 +96,12 @@ func decide(sim,u:Unit,skill:int):
 			sim.combat.cast(sim,u,slot,u.pos.direction_to(base))
 		steer(sim,u,base,"Retreat")
 		return
+	if u.hero==4:
+		for ally in sim.heroes:
+			if ally.team==u.team and ally.hp>0 and ally.hp<ally.max_hp*.45:
+				if not (u.in_range(ally,182) and sim.combat.cast(sim,u,1)):
+					sim.combat.cast(sim,u,3)
+				break
 	var v:Unit = sim.combat.target(sim,u,270)
 	if breach and u.pos.distance_to(base)>300:
 		steer(sim,u,base,"Defend")
@@ -126,7 +134,7 @@ func decide(sim,u:Unit,skill:int):
 				sim.combat.cast(sim,u,2,v.pos.direction_to(u.pos))
 			var priority := [3,0,1,2] if u.hero==1 else [3,0,2]
 			for slot in priority:
-				if slot==3 and (v.kind!=Unit.HERO or (u.hero==2 and v.hp>v.max_hp*0.56)):
+				if slot==3 and (u.hero==4 or v.kind!=Unit.HERO or (u.hero==2 and v.hp>v.max_hp*0.56) or (u.hero==7 and hp>.69)):
 					continue
 				if v.kind!=Unit.HERO and (mana<0.48 or slot!=0):
 					continue

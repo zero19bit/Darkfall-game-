@@ -25,7 +25,7 @@ func _initialize():
 			check(field.walkable(p)==field.walkable(Vector2.ONE*Field.SIZE-p),"symmetry")
 			if field.walkable(p):
 				check(field.route(Field.HOME,p).size()>0,"accessible at %s" % p)
-	for choice in 3:
+	for choice in Match.Roster.HEROES.size():
 		var sim := Match.new(choice,1,1,true)
 		var start := sim.player.pos
 		sim.direction = Vector2(1,-1)
@@ -38,11 +38,68 @@ func _initialize():
 			sim.step()
 		check(sim.player.pos.distance_to(Field.CENTER)<6,"path moving")
 	test_combat()
+	test_champions()
 	test_waves()
 	test_bots()
 	test_economy()
+	test_edge_cases()
 	print("Suite: %d checks, %d failed" % [checks,failures])
 	quit(1 if failures else 0)
+
+func test_champions():
+	for h in range(3,9):
+		var full := Match.new(h)
+		var seen := []
+		for hero in full.heroes:
+			check(hero.hero not in seen,"unique draft")
+			seen.append(hero.hero)
+		for slot in 4:
+			var sim := Match.new(h,1,99,true)
+			var u := sim.player
+			u.pos = Field.CENTER
+			u.hp *= .56
+			var v := sim.add_hero(1,1,0)
+			var other := sim.add_hero(1,2,0)
+			var ally := sim.add_hero(0,0,0)
+			v.pos = u.pos+Vector2(54,0)
+			other.pos = u.pos+Vector2(70,0)
+			ally.pos = u.pos+Vector2(0,30)
+			ally.hp = 110
+			ally.slow = 1
+			if h==4 and slot==3:
+				ally.pos = Field.HOME
+			if h==6 and slot==2:
+				v.slow = 2
+			if slot==3:
+				check(not sim.combat.cast(sim,u,slot),"locked ultimate")
+			u.level = 4
+			var hp := u.hp
+			var key := "%d/%d" % [h,slot]
+			check(sim.combat.cast(sim,u,slot,Vector2.ZERO,v.id),"cast "+key)
+			check(u.mp<u.max_mp and u.cooldowns[slot]>0,"cost "+key)
+			if (h==8 and slot>=2) or (h==6 and slot==3):
+				check(v.hp==v.max_hp and not sim.combat.spells.is_empty(),"telegraph "+key)
+			for j in 40:
+				sim.combat.advance(sim,Match.STEP)
+			if slot!=1 and not (h==4 and slot==3):
+				check(v.hp<v.max_hp,"damage "+key)
+			match h*4+slot:
+				12,15,32: check(other.hp<other.max_hp,"multi "+key)
+				13: check(u.pos.x<Field.CENTER.x,"backstep")
+				14,22: check(v.pos.x>Field.CENTER.x+60,"knockback")
+				16,19: check(ally.hp>110,"ally heal")
+				17: check(ally.slow==0 and ally.hp>110,"cleanse")
+				18: check(ally.shield>0 and v.stun>0,"thread")
+				20,23: check(v.pos.x<Field.CENTER.x+40 and v.stun>0,"pull")
+				21: check(ally.shield>0 and u.shield>0,"team shield")
+				24,25: check(v.slow>0,"chill")
+				26: check(v.slow==0,"shatter")
+				27,34,35: check(v.stun>0 and sim.combat.spells.is_empty(),"delayed hit")
+				28: check(u.hp>hp,"leech")
+				29: check(u.hp<hp and u.shield>0,"blood trade")
+				30: check(u.pos.x>v.pos.x,"dash through")
+				31: check(v.max_hp-v.hp>u.ad*2,"wounded strike")
+				33: check(u.stealth>0 and v.slow>0,"escape")
 
 func test_combat():
 	for hero in 3:
@@ -140,3 +197,50 @@ func test_economy():
 	check(u.hp==40 and u.mp==172,"mana vial")
 	u.inventory = [0,1,2,3,4,5]
 	check(sim.economy.buy(u,6)=="All slots full","slots")
+
+func test_edge_cases():
+	var expanded := Match.new(0,1,45,false,5)
+	for i in 120:
+		expanded.step()
+	check(expanded.heroes.size()==10 and expanded.heroes[5].team==1,"5v5 roster")
+	var sim := Match.new(0,1,4,true)
+	var u := sim.player
+	var v := sim.add_hero(1,0,0)
+	v.pos = u.pos+Vector2.RIGHT*36
+	u.crit = 1
+	sim.order_attack()
+	var expected := u.ad*1.8*100.0/(100.0+v.armor)
+	check(absf(v.max_hp-v.hp-expected)<0.01,"critical and armor")
+	var hp := v.hp
+	sim.combat.hit(sim,u,v,100,1)
+	check(absf(hp-v.hp-10000.0/(100+v.ward))<0.01,"magic resistance")
+	sim.combat.hit(sim,u,u,5000,2)
+	check(u.hp==u.max_hp,"friendly fire")
+	u.hp = 50
+	sim.combat.hit(sim,u,v,50,2)
+	check(is_equal_approx(u.hp,61),"fighter passive")
+	sim.combat.cast(sim,u,1)
+	sim.combat.hit(sim,v,u,100,2)
+	check(is_equal_approx(u.hp,61) and u.shield>0,"shield absorbs")
+	u.mp = 0
+	check(not sim.combat.cast(sim,u,0),"no mana")
+	var mage := sim.add_hero(0,0,1)
+	mage.pos = u.pos
+	mage.mp = 0
+	sim.combat.basic(sim,mage,v)
+	check(mage.mp==9 and sim.combat.bolts.size()==1,"mage mana and projectile")
+	sim.combat.advance(sim,1.0)
+	check(sim.combat.bolts.is_empty() and sim.combat.reserve.size()==1,"projectile released")
+	sim.combat.shoot(mage,v,10,1,false)
+	check(sim.combat.reserve.is_empty(),"projectile reused")
+	sim.combat.hit(sim,u,v,2000,2)
+	check(mage.assists==1,"assist credit")
+	var siege := Match.new(2,1,72)
+	var core := siege.structures[0]
+	siege.time = Match.ECLIPSE
+	siege.combat.hit(siege,siege.heroes[3],siege.player,2000,2)
+	check(core.hp==core.max_hp-375,"eclipse")
+	siege.combat.hit(siege,siege.heroes[3],core,8888,2)
+	var before := siege.time
+	siege.step()
+	check(siege.winner==1 and siege.time==before,"defeat stops time")

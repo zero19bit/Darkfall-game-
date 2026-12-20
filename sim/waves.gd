@@ -85,3 +85,17 @@ func control(sim,u:Unit,dt:float):
 			u.focus_id = -1
 	if u.kind<Unit.TOWER:
 		sim.move(u,u.heading,dt)
+		# Keep clustered squads legible without running a physics body for every creep.
+		if u.think>=0.12:
+			var shift := Vector2.ZERO
+			for v in sim.nearby(u):
+				if v==u or v.hp<=0 or v.kind>=Unit.TOWER:
+					continue
+				var d:Vector2 = u.pos-v.pos
+				var size := 22.0 if v.kind==Unit.HERO else 17.0
+				if d.length_squared()<size*size:
+					if d.is_zero_approx():
+						d = Vector2.from_angle(u.id*2.4)
+					shift += d.normalized()*(size-d.length())*0.42
+			if not shift.is_zero_approx():
+				u.pos = sim.field.slide(u.pos,shift.limit_length(4.0))

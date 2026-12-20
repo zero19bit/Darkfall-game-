@@ -24,6 +24,7 @@ var reach := 0.0
 var interval := 0.0
 var crit := 0.0
 var basic_cd := 0.0
+var shots := 0
 var cooldowns := [0.0,0.0,0.0,0.0]
 var cast_time := 0.0
 var cast_slot := -1
@@ -83,6 +84,10 @@ func in_range(other, reach_value:float) -> bool:
 	return pos.distance_squared_to(other.pos) <= distance*distance
 
 func setup(uid:int, side:int, type:int, track:int, at:Vector2, champion:int=-1):
+	last_dealt = -100.0
+	last_hit = -100.0
+	moving = false
+	cast_slot = -1
 	id = uid
 	team = side
 	lane = track

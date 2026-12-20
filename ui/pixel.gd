@@ -58,6 +58,9 @@ func box(x:float,y:float,w:float,h:float,c:Color):
 	draw_rect(Rect2(x,y,w,h),c)
 
 func diamond(x:float,y:float,r:float,c:Color):
+	# A fading particle below one pixel can collapse to a degenerate polygon.
+	if r<1.0:
+		return
 	draw_colored_polygon(PackedVector2Array([Vector2(x-r,y),Vector2(x,y-r),Vector2(x+r,y),Vector2(x,y+r)]),c)
 
 func plate(x:float,y:float,w:float,h:float,c:Color,border:Color):

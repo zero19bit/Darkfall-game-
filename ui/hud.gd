@@ -6,6 +6,9 @@ const Roster = preload("res://sim/roster.gd")
 const Economy = preload("res://sim/economy.gd")
 const DIFFICULTY = ["Easy","Normal","Hard"]
 const KEYS = ["Q","W","E","R"]
+const SKY = preload("res://art/eclipse.png")
+const LEGION = preload("res://art/legion.png")
+const RUNES = preload("res://art/runes.png")
 var game
 var zones := {}
 var joy:Vector2
@@ -14,6 +17,31 @@ var w:float
 var h:float
 var pad := 0.0
 var offset := Vector2.ZERO
+
+var notices:RichTextLabel
+
+func credits(open:bool):
+	if not open:
+		if notices:
+			notices.queue_free()
+			notices = null
+		return
+	notices = RichTextLabel.new()
+	add_child(notices)
+	notices.add_theme_font_size_override("normal_font_size",11)
+	notices.size = Vector2(475,220)
+	notices.selection_enabled = true
+	notices.position = (get_viewport_rect().size-notices.size)/2
+	var lines := PackedStringArray(["Darkfall    /    Godot Engine",Engine.get_license_text(),"Components"])
+	for record in Engine.get_copyright_info():
+		lines.append(record.name)
+		for part in record.parts:
+			lines.append("   "+", ".join(part.copyright)+" ("+part.license+")")
+	var licenses := Engine.get_license_info()
+	for key in licenses:
+		lines.append(key)
+		lines.append(licenses[key])
+	notices.text = "\n".join(lines)
 
 func pick(p:Vector2) -> String:
 	for key in zones:
@@ -53,7 +81,7 @@ func _draw():
 	if game.mode=="play":
 		match_hud()
 	else:
-		if game.mode=="menu":
+		if game.mode=="menu" or (game.mode=="audio" and not game.sim):
 			background()
 		else:
 			box(0,0,w,h,Color("060918cf"))
@@ -62,6 +90,11 @@ func _draw():
 		match game.mode:
 			"menu": menu()
 			"guide","help": guide()
+			"credits":
+				panel(56,24,528,312)
+				label(320,41,"Engine credits",GOLD,2,1)
+				button("back",210,296,220,28,"Return",true)
+			"audio": audio_settings()
 			"shop": shop()
 			"score","result": scoreboard()
 			"pause","confirm": pause_screen()
@@ -73,44 +106,70 @@ func _draw():
 		label(w*0.5,y+6,game.notice,GOLD,1,1)
 
 func background():
-	box(0,0,w,h,Color("161a31"))
+	box(0,0,w,h,INK)
+	var pos := (Vector2(w,h)*0.5-SKY.get_size()*0.5).floor()
+	draw_texture(SKY,pos)
+	for i in 54:
+		var t:float = game.clock*(14+i%12)
+		var x:float = pos.x+175+fmod(i*31.0+sin((t+i)*0.05)*8.0,270)
+		var y:float = pos.y+342-fmod(t+57*i,238.0)
+		box(roundf(x),roundf(y),1+i%2,1+i%3,Color("ffac58").lerp(Color.TRANSPARENT,0.42+0.4*sin(i+t*0.07)))
 
 func portrait(idx:int,x:int,y:int,s:int):
-	diamond(x,y,s*0.34,Color(Roster.HEROES[idx].color))
+	var frame := 0
+	if s>60:
+		frame = int(game.clock*2.1)%2
+		draw_texture_rect_region(LEGION,Rect2(x-96,89,192,192),Rect2(frame*48,idx*48,48,48))
+	else:
+		draw_texture_rect_region(LEGION,Rect2(x-42,y-30,84,58),Rect2(3,idx*48+1,42,29))
 
 func icon(idx:int,x:float,y:float,r:float,c:Color):
-	diamond(x,y,r,c)
+	var size := roundf(r*2)
+	if idx>=13 and idx<26:
+		c = [RED,GOLD,VIOLET,VIOLET,BLUE,MINT,RED,MINT,GOLD,BLUE,RED,BLUE][idx-13]
+	draw_texture_rect_region(RUNES,Rect2(x-roundf(size/2),y-roundf(size/2),size,size),Rect2(idx%13*24,(idx/13)*24,24,24),c)
+
+func skill_icon(hero:int,slot:int) -> int:
+	return hero*4+slot+(14 if hero>=3 else 0)
 
 func menu():
 	var data:Dictionary = Roster.HEROES[game.hero]
 	var color := Color(data.color)
-	label(157,38,"Darkfall",GOLD,5,1)
+	label(158,31,"Darkfall",Color("6c2c36"),5,1)
+	label(157,28,"Darkfall",GOLD,5,1)
+	label(157,26,"Darkfall",WHITE,5,1)
+	for i in [-1,1]:
+		box(157+minf(i*101,i*13),77,88,1,Color("a05843"))
+		diamond(157+i*105,77,3,GOLD)
+	diamond(157,77,6,GOLD)
+	diamond(157,77,3,RED)
 	portrait(game.hero,157,194,120)
-	label(157,281,"3 V 3    /    OFFLINE",GOLD,1,1,2)
+	label(157,270,data.name,color,2,1,2)
+	label(157,290,data.title,WHITE,1,1,2)
 	button("guide",57,307,98,28,"How to play")
-	button("sound",162,307,95,28,"Sound on" if game.sound else "Muted",game.sound)
+	button("audio",162,307,95,28,"Audio" if game.sound else "Audio off",game.sound)
 	panel(296,15,322,330)
-	label(457,30,"Select your hero",GOLD,1,1,2)
-	for i in 3:
-		var x := 311+i*99
+	label(313,27,"Select your hero",GOLD,1,0,2)
+	label(601,27,"3 v 3",SILVER,1,2)
+	for i in Roster.HEROES.size():
+		var x := 311+(i%3)*99
+		var y := 42+(i/3)*39
 		var selected:bool = game.hero==i
 		var accent := Color(Roster.HEROES[i].color)
-		plate(x,49,94,80,accent.darkened(0.79),accent if selected else EDGE)
-		region("hero"+str(i),x,49,94,80)
-		portrait(i,x+47,81,56)
-		box(x+2,109,90,18,Color("121724"))
-		label(x+47,114,Roster.HEROES[i].name,accent if selected else SILVER,1,1,2)
+		plate(x,y,95,36,accent.darkened(.69 if selected else .88),accent if selected else EDGE)
+		region("hero"+str(i),x,y,95,36)
+		draw_texture_rect_region(LEGION,Rect2(x+2,y+2,44,32),Rect2(2,i*48+1,44,32))
+		label(x+69,y+15,Roster.HEROES[i].name,accent if selected else SILVER,1,1)
 		if selected:
-			diamond(x+47,129,4,accent)
-	label(313,145,data.title,color,1)
-	label(601,145,data.role,SILVER,1,2)
-	label(313,161,"%d HP    %d MP    %d ATK    %d ARMOR" % [data.hp,data.mp,data.ad,data.armor],WHITE)
+			box(x+46,y+28,45,1,accent)
+	label(313,163,data.role,color,1)
+	label(601,163,"%d HP   %d MP   %d ATK   %d DEF" % [data.hp,data.mp,data.ad,data.armor],WHITE,1,2)
 	for i in 4:
 		var x := 312+i*38
 		var active:bool = game.preview==i
 		plate(x,180,34,33,INK,color if active else EDGE)
 		region("skill"+str(i),x,180,34,33)
-		icon(game.hero*4+i,x+17,195,11,color)
+		icon(skill_icon(game.hero,i),x+17,195,11,color)
 		label(x+4,202,KEYS[i],WHITE)
 	var skill:Array = data.skills[game.preview]
 	label(472,184,skill[0],color)
@@ -121,6 +180,29 @@ func menu():
 	for i in 3:
 		button("diff"+str(i),378+i*76,248,71,28,DIFFICULTY[i],game.difficulty==i)
 	button("start",312,288,290,41,"Battle",true,true)
+
+func audio_settings():
+	var mixer = game.audio
+	panel(90,18,460,324)
+	label(320,38,"Audio",GOLD,2,1,2)
+	label(320,64,"Drag to adjust",SILVER,1,1)
+	for i in mixer.BUSES.size():
+		var bus:String = mixer.BUSES[i]
+		var value:int = mixer.levels[bus]
+		var y:int = 91+32*i
+		var c := GOLD if i==0 else MINT
+		if mixer.muted:
+			c = SILVER
+		label(124,y-3,bus,WHITE,1,0,2)
+		bar(266,y-3,204,7,value*.01,c)
+		var x := 266+roundi(value*2.04)
+		diamond(x,y,8,INK)
+		diamond(x,y,6,c)
+		label(520,y-3,str(value)+"%",c,1,2)
+		region("volume/"+bus,252,y-15,232,31)
+	button("mute",113,286,120,36,"Unmute" if mixer.muted else "Mute",mixer.muted)
+	button("defaults",244,286,120,36,"Defaults")
+	button("back",375,286,151,36,"Done",true)
 
 func guide():
 	panel(56,24,528,312)
@@ -143,7 +225,8 @@ func guide():
 	var data:Dictionary = Roster.HEROES[game.hero]
 	label(74,262,data.name+"   /   "+data.passive,Color(data.color))
 	label(74,276,data.trait,WHITE)
-	button("back",218,294,204,28,"Return",true)
+	button("credits",110,294,194,28,"Engine credits")
+	button("back",333,294,194,28,"Return",true)
 
 func match_hud():
 	var sim = game.sim
@@ -152,13 +235,15 @@ func match_hud():
 	var right := w-pad
 	map_rect = Rect2(pad+9,9,94,94)
 	minimap(sim)
-	var x := pad+112
+	var x := minf(pad+112,cx-204)
 	plate(x,8,139,34,Color("101524e9"),EDGE)
 	diamond(x+18,25,15,GOLD)
 	diamond(x+18,25,13,INK)
 	label(x+18,22,u.level,GOLD,1,1)
 	bar(x+36,14,96,10,u.hp/u.max_hp,Color("39b490"))
-	label(x+84,16,"%d/%d"%[ceili(u.hp),u.max_hp],INK,1,1)
+	var hp_text := "%d/%d"%[ceili(u.hp),u.max_hp]
+	box(x+84-3*hp_text.length()-2,15,hp_text.length()*6+4,9,Color("101423e0"))
+	label(x+84,16,hp_text,WHITE,1,1)
 	bar(x+36,27,96,5,u.mp/u.max_mp,BLUE)
 	bar(x+36,35,96,2,float(u.xp)/Economy.cost(u.level),GOLD)
 	var score:Array = sim.economy.score
@@ -202,7 +287,7 @@ func match_hud():
 		var cooldown:float = u.cooldowns[i]
 		if u.mp<skill[2] or locked or cooldown>0:
 			c = Color("687899")
-		action_circle("cast"+str(i),attack+slots[i],25 if i==3 else 23,c,u.hero*4+i,cooldown,"L3" if locked else KEYS[i])
+		action_circle("cast"+str(i),attack+slots[i],25 if i==3 else 23,c,skill_icon(u.hero,i),cooldown,"L3" if locked else KEYS[i])
 	if u.hp<=0:
 		plate(cx-101,h/2-19,202,38,INK,RED)
 		label(cx,h/2-7,"Rise in "+str(ceili(u.respawn)),WHITE,2,1)
@@ -289,14 +374,16 @@ func scoreboard():
 		var c := RED if team else MINT
 		label(100,y,"Dusk" if team else "Dawn",c)
 		label(203,y,"LV    K    D    A   Gold    Gear",SILVER)
-		for i in 3:
-			var u:Unit = sim.heroes[i+team*3]
-			var row := y+15+i*24
-			box(98,row,444,22,INK)
-			label(104,row+7,Roster.HEROES[u.hero].name+("  YOU" if u==sim.player else ""),c)
-			label(203,row+7,"%2d   %2d   %2d   %2d   %4d"%[u.level,u.kills,u.deaths,u.assists,u.gold],WHITE)
+		var spacing := mini(24,80/sim.team_size)
+		for i in range(sim.team_size):
+			var u:Unit = sim.heroes[i+team*sim.team_size]
+			var row := y+15+i*spacing
+			var mid := row+spacing/2-1
+			box(98,row,444,spacing-2,INK)
+			label(104,mid-3,Roster.HEROES[u.hero].name+("  YOU" if u==sim.player else ""),c)
+			label(203,mid-3,"%2d   %2d   %2d   %2d   %4d"%[u.level,u.kills,u.deaths,u.assists,u.gold],WHITE)
 			for j in u.inventory.size():
-				icon(13+u.inventory[j],379+j*25,row+10,8,GOLD)
+				icon(13+u.inventory[j],379+j*25,mid,mini(8,(spacing-1)/2),GOLD)
 	if end:
 		button("menu",116,291,188,32,"Hero select")
 		button("start",326,291,188,32,"Play again",true)
@@ -314,5 +401,5 @@ func pause_screen():
 		label(320,61,"Paused",GOLD,2,1)
 		button("back",210,96,220,40,"Resume",true,true)
 		button("help",210,147,220,34,"Field manual")
-		button("sound",210,191,220,34,"Sound on" if game.sound else "Muted",game.sound)
+		button("audio",210,191,220,34,"Audio" if game.sound else "Audio off",game.sound)
 		button("confirm",210,255,220,34,"Leave match")
